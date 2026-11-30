@@ -4,15 +4,16 @@ import { prefersReducedMotion } from '../scene/quality.js';
  * Efeito 2.5D sobre uma fotografia 2D: inclinação em perspectiva, luz que acompanha o ponteiro
  * e uma camada de poeira em parallax. É um efeito visual — a foto não ganha volume real.
  */
-export const createDepthEffect = ({ stage, photo, dust, toggle }) => {
-  const state = { x: 0, y: 0, tx: 0, ty: 0, enabled: !prefersReducedMotion(), frame: null, lastInput: 0 };
+export const createDepthEffect = ({ stage, photo, light, dust, toggle }) => {
+  // Em telas de toque começa desligado (economia de bateria); o usuário pode ativar.
+  const touchFirst = window.matchMedia('(hover: none)').matches;
+  const state = { x: 0, y: 0, tx: 0, ty: 0, enabled: !prefersReducedMotion() && !touchFirst, frame: null, lastInput: 0 };
 
   const apply = () => {
     const { x, y } = state;
     photo.style.setProperty('--tilt-x', `${(-y * 5).toFixed(3)}deg`);
     photo.style.setProperty('--tilt-y', `${(x * 7).toFixed(3)}deg`);
-    photo.style.setProperty('--light-x', `${(50 + x * 40).toFixed(2)}%`);
-    photo.style.setProperty('--light-y', `${(50 + y * 40).toFixed(2)}%`);
+    light.style.transform = `translate3d(${(x * 18).toFixed(2)}%, ${(y * 18).toFixed(2)}%, 0)`;
     dust.style.transform = `translate3d(${(-x * 26).toFixed(2)}px, ${(-y * 18).toFixed(2)}px, 0)`;
   };
 

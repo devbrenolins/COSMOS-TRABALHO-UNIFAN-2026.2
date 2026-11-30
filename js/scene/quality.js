@@ -18,5 +18,5 @@ const isConstrainedDevice = () => {
 };
 
 export const getQualityProfile = () => (isConstrainedDevice()
-  ? { name: 'low', stars: 2600, dust: 260, band: 2200, maxPixelRatio: 1, fps: 30, octaves: 3 }
-  : { name: 'high', stars: 7500, dust: 900, band: 6000, maxPixelRatio: 1.5, fps: 60, octaves: 5 });
+  ? { name: 'low', stars: 2600, dust: 260, band: 2200, maxPixelRatio: 1, fps: 30, octaves: 4, nebulaResolution: 384 }
+  : { name: 'high', stars: 7500, dust: 900, band: 6000, maxPixelRatio: 1.5, fps: 60, octaves: 6, nebulaResolution: 768 });

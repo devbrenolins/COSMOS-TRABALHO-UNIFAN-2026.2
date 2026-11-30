@@ -101,6 +101,8 @@ export const openModal = async (item, trigger, sourceImg) => {
   session = { item, trigger, sourceImg, closing: false };
 
   loadPhoto(item, sourceImg);
+  const size = naturalSizeOf(sourceImg);
+  dialog.style.setProperty('--photo-ratio', size.width && size.height ? `${size.width} / ${size.height}` : '4 / 3');
   fillInfo(item);
   translateCaption(item);
   dialog.classList.remove('is-revealed');
@@ -130,6 +132,7 @@ export const initModal = (element) => {
   depth = createDepthEffect({
     stage,
     photo,
+    light: dialog.querySelector('.viewer__light'),
     dust: dialog.querySelector('#viewer-dust'),
     toggle: dialog.querySelector('#depth-toggle'),
   });

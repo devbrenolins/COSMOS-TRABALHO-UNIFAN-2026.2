@@ -10,8 +10,14 @@ const STAR_VERTEX = /* glsl */ `
   uniform float uWarp;
   varying vec3 vColor;
   varying float vFade;
+  uniform float uDustOffset;
+  uniform float uDustDepth;
   void main() {
-    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vec3 p = position;
+    #ifdef DUST
+      p.z = mod(p.z + uDustOffset, uDustDepth) - uDustDepth;
+    #endif
+    vec4 mv = modelViewMatrix * vec4(p, 1.0);
     float depth = -mv.z;
     gl_PointSize = aSize * uPixelRatio * (1100.0 / depth) * (1.0 + uWarp * 1.6);
     gl_PointSize = clamp(gl_PointSize, 1.0, 14.0 * uPixelRatio);
@@ -35,7 +41,15 @@ const STAR_FRAGMENT = /* glsl */ `
   }
 `;
 
-const NEBULA_VERTEX = /* glsl */ `
+const BAKE_VERTEX = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = vec4(position.xy, 0.0, 1.0);
+  }
+`;
+
+const DISPLAY_VERTEX = /* glsl */ `
   varying vec2 vUv;
   void main() {
     vUv = uv;
@@ -43,10 +57,18 @@ const NEBULA_VERTEX = /* glsl */ `
   }
 `;
 
-const NEBULA_FRAGMENT = (octaves) => /* glsl */ `
-  uniform float uTime;
-  uniform float uSeed;
+const DISPLAY_FRAGMENT = /* glsl */ `
+  uniform sampler2D uMap;
   uniform float uIntensity;
+  varying vec2 vUv;
+  void main() {
+    vec4 texel = texture2D(uMap, vUv);
+    gl_FragColor = vec4(texel.rgb, min(texel.a * uIntensity, 0.85));
+  }
+`;
+
+const NEBULA_FRAGMENT = (octaves) => /* glsl */ `
+  uniform float uSeed;
   uniform vec3 uColorA;
   uniform vec3 uColorB;
   varying vec2 vUv;
@@ -65,7 +87,7 @@ const NEBULA_FRAGMENT = (octaves) => /* glsl */ `
   void main() {
     vec2 uv = vUv * 2.0 - 1.0;
     vec2 p = uv * 2.2 + uSeed;
-    float t = uTime * 0.012;
+    float t = 0.0;
     vec2 warp = vec2(fbm(p + t), fbm(p - t + 4.7));
     float density = fbm(p + warp * 1.8);
     float filaments = pow(fbm(p * 1.7 + warp * 2.6 - t), 3.0);
@@ -73,8 +95,8 @@ const NEBULA_FRAGMENT = (octaves) => /* glsl */ `
     float shape = smoothstep(0.28, 0.78, density) * mask;
     vec3 color = mix(uColorA, uColorB, smoothstep(0.3, 0.8, warp.x));
     color += vec3(0.9, 0.85, 1.0) * filaments * 0.35 * mask;
-    float alpha = (shape * 0.75 + filaments * mask * 0.6) * uIntensity;
-    gl_FragColor = vec4(color, min(alpha, 0.85));
+    float alpha = shape * 0.75 + filaments * mask * 0.6;
+    gl_FragColor = vec4(color, clamp(alpha, 0.0, 1.0));
   }
 `;
 
@@ -122,17 +144,37 @@ const randomOnShell = (v, min, max) => {
 
 const gaussian = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
 
-const createNebula = ({ size, position, rotation, colorA, colorB, intensity, seed, octaves }) => {
+/**
+ * A nebulosa é calculada uma única vez numa textura (ruído fractal é caro por pixel);
+ * a cada quadro só se desenha a textura. O movimento vem da câmera e de uma rotação lenta.
+ */
+const bakeNebulaTexture = (renderer, { colorA, colorB, seed, octaves, resolution }) => {
+  const target = new THREE.WebGLRenderTarget(resolution, resolution, { depthBuffer: false });
   const material = new THREE.ShaderMaterial({
-    vertexShader: NEBULA_VERTEX,
+    vertexShader: BAKE_VERTEX,
     fragmentShader: NEBULA_FRAGMENT(octaves),
-    uniforms: {
-      uTime: { value: 0 },
-      uSeed: { value: seed },
-      uIntensity: { value: intensity },
-      uColorA: { value: new THREE.Color(colorA) },
-      uColorB: { value: new THREE.Color(colorB) },
-    },
+    uniforms: { uSeed: { value: seed }, uColorA: { value: new THREE.Color(colorA) }, uColorB: { value: new THREE.Color(colorB) } },
+    depthTest: false,
+    depthWrite: false,
+  });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+  const bakeScene = new THREE.Scene();
+  bakeScene.add(quad);
+  renderer.setRenderTarget(target);
+  renderer.setClearColor(0x000000, 0);
+  renderer.clear();
+  renderer.render(bakeScene, new THREE.Camera());
+  renderer.setRenderTarget(null);
+  quad.geometry.dispose();
+  material.dispose();
+  return target.texture;
+};
+
+const createNebula = (renderer, { size, position, rotation, intensity, ...bake }) => {
+  const material = new THREE.ShaderMaterial({
+    vertexShader: DISPLAY_VERTEX,
+    fragmentShader: DISPLAY_FRAGMENT,
+    uniforms: { uMap: { value: bakeNebulaTexture(renderer, bake) }, uIntensity: { value: intensity } },
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -140,6 +182,7 @@ const createNebula = ({ size, position, rotation, colorA, colorB, intensity, see
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), material);
   mesh.position.set(...position);
   mesh.rotation.set(...rotation);
+  mesh.userData.baseIntensity = intensity;
   return mesh;
 };
 
@@ -152,7 +195,6 @@ export const createUniverse = (canvas) => {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
   const pixelRatio = Math.min(window.devicePixelRatio || 1, quality.maxPixelRatio);
   renderer.setPixelRatio(pixelRatio);
-  renderer.setClearColor('#05070f');
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(60, 1, 0.5, 3000);
@@ -163,11 +205,13 @@ export const createUniverse = (canvas) => {
   const starMaterial = new THREE.ShaderMaterial({
     vertexShader: STAR_VERTEX,
     fragmentShader: STAR_FRAGMENT,
-    uniforms: { uPixelRatio: { value: pixelRatio }, uWarp: { value: 0 } },
+    uniforms: { uPixelRatio: { value: pixelRatio }, uWarp: { value: 0 }, uDustOffset: { value: 0 }, uDustDepth: { value: 1 } },
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
   });
+  const dustMaterial = starMaterial.clone();
+  dustMaterial.defines = { DUST: '' };
 
   // Fundo estelar distante, distribuído em casca esférica.
   const farStars = createPoints(quality.stars, (v) => randomOnShell(v, 500, 1300), () => 0.6 + Math.random() ** 3 * 2.4, starMaterial);
@@ -182,15 +226,20 @@ export const createUniverse = (canvas) => {
 
   // Poeira próxima: dá a sensação de flutuar pelo espaço.
   const dustDepth = 260;
-  const dust = createPoints(quality.dust, (v) => v.set((Math.random() - 0.5) * 320, (Math.random() - 0.5) * 200, -Math.random() * dustDepth), () => 0.5 + Math.random() * 1.2, starMaterial);
+  const dust = createPoints(quality.dust, (v) => v.set((Math.random() - 0.5) * 320, (Math.random() - 0.5) * 200, -Math.random() * dustDepth), () => 0.5 + Math.random() * 1.2, dustMaterial);
+  dustMaterial.uniforms.uDustDepth.value = dustDepth;
+  dust.frustumCulled = false;
 
+  const res = quality.nebulaResolution;
   const nebulae = [
-    createNebula({ size: 1100, position: [-260, 120, -820], rotation: [0, 0.2, 0.4], colorA: '#3a2a8f', colorB: '#7a5cff', intensity: 1.3, seed: 3.1, octaves: quality.octaves }),
-    createNebula({ size: 900, position: [380, -160, -700], rotation: [0, -0.25, -0.6], colorA: '#0f4a6e', colorB: '#3aa0d0', intensity: 1.05, seed: 9.4, octaves: quality.octaves }),
-    createNebula({ size: 700, position: [120, 260, -560], rotation: [0, 0, 1.2], colorA: '#4a1850', colorB: '#c0569a', intensity: 0.7, seed: 21.7, octaves: quality.octaves }),
+    createNebula(renderer, { size: 1100, position: [-260, 120, -820], rotation: [0, 0.2, 0.4], colorA: '#3a2a8f', colorB: '#7a5cff', intensity: 1.3, seed: 3.1, octaves: quality.octaves, resolution: res }),
+    createNebula(renderer, { size: 900, position: [380, -160, -700], rotation: [0, -0.25, -0.6], colorA: '#0f4a6e', colorB: '#3aa0d0', intensity: 1.05, seed: 9.4, octaves: quality.octaves, resolution: res }),
+    createNebula(renderer, { size: 700, position: [120, 260, -560], rotation: [0, 0, 1.2], colorA: '#4a1850', colorB: '#c0569a', intensity: 0.7, seed: 21.7, octaves: quality.octaves, resolution: res }),
   ];
 
+  renderer.setClearColor('#05070f', 1);
   scene.add(...nebulae, galacticBand, farStars, dust);
+  let dustOffset = 0;
 
   /* ---------- Estado de animação ---------- */
   const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
@@ -226,20 +275,16 @@ export const createUniverse = (canvas) => {
     galacticBand.rotation.y = elapsed * 0.004;
     farStars.rotation.y = elapsed * 0.0025;
 
-    const positions = dust.geometry.attributes.position;
-    const speed = (4 + w * 260) * delta;
-    for (let i = 0; i < positions.count; i += 1) {
-      let z = positions.getZ(i) + speed;
-      if (z > 2) z -= dustDepth;
-      positions.setZ(i, z);
-    }
-    positions.needsUpdate = true;
+    // Poeira: só um uniform muda por quadro; o deslocamento acontece no shader.
+    dustOffset = (dustOffset + (4 + w * 260) * delta) % dustDepth;
+    dustMaterial.uniforms.uDustOffset.value = dustOffset;
     dust.position.z = camera.position.z;
 
     starMaterial.uniforms.uWarp.value = w;
+    dustMaterial.uniforms.uWarp.value = w;
     nebulae.forEach((nebula, i) => {
-      nebula.material.uniforms.uTime.value = elapsed;
-      nebula.material.uniforms.uIntensity.value = [1.3, 1.05, 0.7][i] * (1 + w * 0.6);
+      nebula.rotation.z += delta * 0.004 * (i % 2 ? -1 : 1);
+      nebula.material.uniforms.uIntensity.value = nebula.userData.baseIntensity * (1 + w * 0.6);
     });
   };
 

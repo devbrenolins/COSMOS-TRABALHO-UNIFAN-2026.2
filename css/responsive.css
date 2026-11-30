@@ -7,9 +7,10 @@
   :root { --gutter: 1rem; }
 
   .site-header__inner { min-height: 56px; }
-  .logo { font-size: 1.05rem; letter-spacing: 0.24em; }
-  .nav-list { gap: var(--space-3); }
-  .nav-list a { font-size: 0.85rem; }
+  .logo { font-size: 1rem; letter-spacing: 0.22em; }
+  .nav-list { gap: var(--space-4); }
+  .nav-list a { font-size: 0.85rem; white-space: nowrap; }
+  .nav-list .nav-optional, .nav-long { display: none; }
 
   .hero { padding-block: var(--space-7) var(--space-6); }
   .hero__lead { font-size: 1rem; }
@@ -32,7 +33,8 @@
 
 /* Telas muito estreitas (até 359px) */
 @media (max-width: 359px) {
-  .nav-list li:first-child { display: none; }
+  .nav-list { gap: var(--space-3); }
+  .logo { letter-spacing: 0.16em; }
   .hero__title { font-size: 2rem; }
 }
 
@@ -52,10 +54,33 @@
 
 /* Visualizador empilhado (foto em cima, informações embaixo) em telas menores que 900px */
 @media (max-width: 899px) {
-  .viewer[open] { grid-template-columns: 1fr; grid-template-rows: 58dvh auto; overflow-y: auto; }
-  .viewer--model[open] { grid-template-rows: 62dvh auto; }
-  .viewer__stage { padding: var(--space-4) var(--space-3) 3.75rem; }
-  .viewer__info { border-left: 0; border-top: 1px solid var(--color-border); overflow: visible; transform: translateY(16px); padding: var(--space-6) var(--space-4); }
+  .viewer[open] {
+    display: block; overflow-y: auto; overscroll-behavior: contain;
+    background: #04060d;
+  }
+  /* A área da foto acompanha a proporção da imagem: nada de faixas vazias. */
+  .viewer__stage {
+    display: flex; flex-direction: column; gap: var(--space-3);
+    padding: 4.25rem var(--space-3) var(--space-4);
+    perspective: none;
+  }
+  .viewer__photo { width: 100%; aspect-ratio: var(--photo-ratio, 4 / 3); max-height: 62dvh; height: auto; }
+  .viewer__stage-bar { position: static; justify-content: flex-start; }
+  .viewer__badge, .viewer__toggle { font-size: 0.7rem; min-height: 32px; padding: 0.25rem 0.65rem; }
+  .viewer__badge { letter-spacing: 0.03em; }
+  .viewer__stage-bar .label-long { display: none; }
+  .viewer__stage-bar .label-short { display: inline; }
+  .viewer__info {
+    border-left: 0; border-top: 1px solid var(--color-border);
+    overflow: visible; transform: translateY(12px);
+    padding: var(--space-5) var(--space-4) var(--space-7);
+  }
+  .viewer__title { padding-right: 0; }
+  /* Fechar sempre visível, no topo da tela. */
+  .viewer__close { position: fixed; top: var(--space-3); right: var(--space-3); z-index: 10; background: rgba(4, 6, 13, 0.9); }
+
+  .viewer--model .model-stage { height: 58dvh; padding: 0; }
+  .viewer--model .model-controls { position: absolute; left: var(--space-3); right: var(--space-3); bottom: var(--space-3); }
 }
 
 /* Hero ocupa a primeira dobra para revelar o universo */
