@@ -1,5 +1,6 @@
 import { searchImages } from './api/nasa.js';
-import { renderCards, clearCards, renderSkeletons } from './ui/render.js';
+import { translateText, initTranslation, leadingSentences } from './api/translate.js';
+import { renderCards, clearCards, renderSkeletons, applyCardTranslation } from './ui/render.js';
 import { initModal, openModal, connectUniverse } from './ui/modal.js';
 import { initModels } from './ui/models.js';
 import { supportsWebGL } from './scene/quality.js';
@@ -35,6 +36,20 @@ const setFieldError = (message) => {
   elements.error.textContent = message;
   elements.error.hidden = !message;
   elements.input.setAttribute('aria-invalid', String(Boolean(message)));
+};
+
+/** Traduz títulos e resumos em segundo plano; os cards já aparecem em inglês e são atualizados ao chegar a tradução. */
+const translateCards = (items, startIndex) => {
+  items.forEach(async (item, offset) => {
+    const excerptSource = leadingSentences(item.description);
+    const [title, excerpt] = await Promise.all([translateText(item.title), translateText(excerptSource)]);
+    item.pt = { ...item.pt, title: title.translated ? title.text : null };
+    if (state.items[startIndex + offset] !== item) return;
+    applyCardTranslation(elements.grid, startIndex + offset, {
+      title: item.pt.title,
+      excerpt: excerpt.translated ? excerpt.text : null,
+    });
+  });
 };
 
 const setBusy = (busy) => {
@@ -73,6 +88,7 @@ const runSearch = async (query) => {
     }
 
     renderCards(elements.grid, items);
+    translateCards(items, 0);
     setSummary(describeResults(query, totalHits));
     announce(`${describeResults(query, totalHits)}. Exibindo ${items.length}.`);
     setLoadMoreState({ visible: hasMore, ended: !hasMore });
@@ -104,6 +120,7 @@ const loadMore = async () => {
     state.items.push(...items);
     state.page = nextPage;
     renderCards(elements.grid, items, startIndex);
+    translateCards(items, startIndex);
     const more = hasMore && items.length > 0;
     setLoadMoreState({ visible: more, ended: !more });
     announce(`${items.length} novas imagens carregadas. Total exibido: ${state.items.length}.`);
@@ -174,6 +191,7 @@ const init = () => {
   elements.grid.addEventListener('click', handleGridClick);
   elements.loadMore.addEventListener('click', loadMore);
 
+  initTranslation();
   initModels({ list: document.getElementById('model-list'), modal: document.getElementById('model-modal') });
 
   clearStatus();

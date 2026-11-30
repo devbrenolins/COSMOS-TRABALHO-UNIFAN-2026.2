@@ -20,6 +20,20 @@ tempo real e apresentados em uma galeria responsiva, com detalhes de cada imagem
 - Acessibilidade: HTML semântico, link "pular para resultados", foco visível, `aria-live` para status, `prefers-reduced-motion`.
 - Layout responsivo testado em 320, 375, 768, 1024 e 1440 px.
 
+## Legendas em português
+
+A NASA publica títulos e descrições apenas em inglês. O COSMOS os traduz automaticamente
+para o português no navegador, sem servidor próprio (`js/api/translate.js`):
+
+1. **Tradutor embutido do navegador** ([Translator API](https://developer.chrome.com/docs/ai/translator-api), Chrome para computador): local, gratuito e sem limite.
+2. **[MyMemory](https://mymemory.translated.net/doc/spec.php)** nos demais navegadores: gratuito, com cota diária por usuário (cerca de 5.000 caracteres/dia).
+3. **Original em inglês** se nenhum estiver disponível, com aviso na tela.
+
+Os cards aparecem imediatamente e são atualizados quando a tradução chega. O detalhe da imagem
+indica "Tradução automática do inglês" e tem um botão para ver a legenda original da NASA.
+As traduções ficam em cache no navegador (`localStorage`) e os textos usam o atributo `lang`
+correto (`pt-BR` ou `en`) para leitores de tela.
+
 ## Experiência imersiva
 
 - **Universo animado** (`js/scene/universe.js`, Three.js): três camadas de estrelas com temperatura de cor, faixa galáctica inclinada, nebulosas volumétricas geradas por shader (ruído fractal com distorção de domínio), poeira próxima em movimento, deriva lenta da câmera e parallax pelo mouse e pela rolagem. É arte gerada pelo próprio site, não dados científicos.

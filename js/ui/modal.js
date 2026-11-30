@@ -1,6 +1,7 @@
 import { createElement, formatDate, applyImageFallback, PLACEHOLDER_IMAGE } from '../utils/helpers.js';
 import { playOpen, playClose } from './transition.js';
 import { createDepthEffect } from './depth.js';
+import { translateText } from '../api/translate.js';
 
 let dialog;
 let stage;
@@ -17,9 +18,46 @@ const appendMeta = (list, label, value) => {
   list.append(wrapper);
 };
 
+const NO_DESCRIPTION = 'Sem descrição disponível.';
+
+/** Exibe a legenda em português (tradução) ou em inglês (original da NASA), com o atributo lang correto. */
+const showCaption = (mode) => {
+  const { item, translation } = session;
+  const usePt = mode === 'pt' && translation;
+  const title = dialog.querySelector('#modal-title');
+  const description = dialog.querySelector('#modal-description');
+  const toggle = dialog.querySelector('#modal-lang-toggle');
+
+  title.textContent = usePt ? translation.title : item.title;
+  title.lang = usePt ? 'pt-BR' : 'en';
+  description.textContent = (usePt ? translation.description : item.description) || NO_DESCRIPTION;
+  description.lang = usePt || !item.description ? 'pt-BR' : 'en';
+  image.alt = title.textContent;
+
+  dialog.querySelector('#modal-lang-label').textContent = usePt ? 'Tradução automática do inglês.' : 'Legenda original da NASA, em inglês.';
+  toggle.hidden = !translation;
+  toggle.textContent = usePt ? 'Ver original em inglês' : 'Ver tradução em português';
+  toggle.setAttribute('aria-pressed', String(!usePt));
+  session.mode = usePt ? 'pt' : 'en';
+};
+
+const translateCaption = async (item) => {
+  dialog.querySelector('#modal-lang-label').textContent = 'Traduzindo a legenda para o português…';
+  const [title, description] = await Promise.all([translateText(item.title), translateText(item.description)]);
+  if (session?.item !== item) return;
+  if (!title.translated && !description.translated) {
+    dialog.querySelector('#modal-lang-label').textContent = 'Tradução indisponível no momento. Exibindo a legenda original da NASA, em inglês.';
+    return;
+  }
+  session.translation = {
+    title: title.translated ? title.text : item.title,
+    description: description.translated ? description.text : item.description,
+  };
+  showCaption('pt');
+};
+
 const fillInfo = (item) => {
-  dialog.querySelector('#modal-title').textContent = item.title;
-  dialog.querySelector('#modal-description').textContent = item.description || 'Sem descrição disponível.';
+  showCaption('en');
 
   const meta = dialog.querySelector('#modal-meta');
   meta.replaceChildren();
@@ -62,8 +100,9 @@ export const openModal = async (item, trigger, sourceImg) => {
   if (session) return;
   session = { item, trigger, sourceImg, closing: false };
 
-  fillInfo(item);
   loadPhoto(item, sourceImg);
+  fillInfo(item);
+  translateCaption(item);
   dialog.classList.remove('is-revealed');
   dialog.showModal();
   document.body.classList.add('has-modal');
@@ -96,6 +135,9 @@ export const initModal = (element) => {
   });
 
   dialog.querySelector('[data-close]').addEventListener('click', requestClose);
+  dialog.querySelector('#modal-lang-toggle').addEventListener('click', () => {
+    if (session) showCaption(session.mode === 'pt' ? 'en' : 'pt');
+  });
   dialog.addEventListener('cancel', (event) => {
     event.preventDefault();
     requestClose();

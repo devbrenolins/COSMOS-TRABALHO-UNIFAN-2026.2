@@ -411,6 +411,16 @@ body.is-traveling .site-footer {
 .viewer__meta dd { margin: var(--space-1) 0 0; font-weight: 500; overflow-wrap: anywhere; }
 
 .viewer__description { color: var(--color-text-muted); white-space: pre-line; overflow-wrap: anywhere; }
+
+.viewer__lang {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3);
+  font-size: 0.8rem; color: var(--color-text-muted);
+}
+.viewer__lang:has(#modal-lang-label:empty) { display: none; }
+.viewer__lang-toggle {
+  padding: 0; background: none; border: 0; cursor: pointer;
+  color: var(--color-accent); font-size: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px;
+}
 .viewer__link { align-self: flex-start; }
 .viewer__source { font-size: 0.85rem; color: var(--color-text-muted); }
 
