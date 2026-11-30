@@ -2,6 +2,8 @@
 
 **Explore o universo através de imagens reais das missões e observatórios da NASA.**
 
+**Site publicado:** https://cosmos-galeria-nasa.vercel.app
+
 COSMOS é uma aplicação web estática para pesquisar e visualizar o acervo público da
 [NASA Image and Video Library](https://images.nasa.gov/). Os resultados são buscados em
 tempo real e apresentados em uma galeria responsiva, com detalhes de cada imagem.
@@ -64,7 +66,13 @@ python3 -m http.server 8080
 
 Acesse `http://localhost:8080`.
 
-## Publicar no GitHub Pages
+## Publicar na Vercel
+
+O site está publicado na Vercel como projeto estático (sem framework e sem build).
+Para publicar uma cópia: importe o repositório em **vercel.com/new**, escolha
+**Framework Preset: Other** e mantenha build e output vazios.
+
+## Publicar no GitHub Pages (alternativa)
 
 1. No repositório: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 2. Faça push para a branch `main`. O workflow `pages.yml` publica o site (ou execute-o manualmente em **Actions**).
