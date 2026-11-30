@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="COSMOS — explore o universo através de imagens reais das missões e observatórios da NASA.">
+  <meta name="theme-color" content="#070b18">
+  <title>COSMOS — Explore o universo</title>
+  <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+  <link rel="preconnect" href="https://images-api.nasa.gov">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/responsive.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#resultados">Pular para os resultados</a>
+
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a class="logo" href="#inicio" aria-label="COSMOS, voltar ao início">COSMOS</a>
+      <nav aria-label="Navegação principal">
+        <ul class="nav-list">
+          <li><a href="#explorar">Explorar</a></li>
+          <li><a href="#resultados">Galeria</a></li>
+          <li><a href="#sobre">Sobre</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="inicio">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="container hero__inner">
+        <p class="hero__eyebrow">Acervo de imagens da NASA</p>
+        <h1 id="hero-title" class="hero__title">O universo, visto de perto.</h1>
+        <p class="hero__lead">
+          Pesquise e contemple imagens reais registradas por missões, telescópios e
+          astronautas da NASA — de nebulosas distantes à superfície de Marte.
+        </p>
+
+        <form id="search-form" class="search" role="search" novalidate>
+          <label for="search-input" class="search__label">Pesquisar imagens do espaço</label>
+          <div class="search__row">
+            <input
+              id="search-input"
+              class="search__input"
+              type="search"
+              name="q"
+              placeholder="Ex.: nebula, galaxy, mars…"
+              autocomplete="off"
+              maxlength="100"
+              aria-describedby="search-hint search-error">
+            <button type="submit" class="btn btn--primary search__submit">Pesquisar</button>
+          </div>
+          <p id="search-hint" class="search__hint">A NASA indexa as imagens em inglês. Termos em inglês trazem mais resultados.</p>
+          <p id="search-error" class="search__error" hidden></p>
+        </form>
+      </div>
+    </section>
+
+    <section id="explorar" class="categories" aria-labelledby="categories-title">
+      <div class="container">
+        <h2 id="categories-title" class="section-title">Explorar por tema</h2>
+        <div class="categories__list" id="category-list">
+          <button type="button" class="chip" data-query="nebula" aria-pressed="false">Nebulosas</button>
+          <button type="button" class="chip" data-query="galaxy" aria-pressed="false">Galáxias</button>
+          <button type="button" class="chip" data-query="mars" aria-pressed="false">Marte</button>
+          <button type="button" class="chip" data-query="moon" aria-pressed="false">Lua</button>
+          <button type="button" class="chip" data-query="earth from space" aria-pressed="false">Terra</button>
+          <button type="button" class="chip" data-query="black hole" aria-pressed="false">Buracos negros</button>
+          <button type="button" class="chip" data-query="jupiter" aria-pressed="false">Júpiter</button>
+          <button type="button" class="chip" data-query="saturn" aria-pressed="false">Saturno</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="resultados" class="results" aria-labelledby="results-title" tabindex="-1">
+      <div class="container">
+        <div class="results__header">
+          <h2 id="results-title" class="section-title">Galeria</h2>
+          <p id="results-summary" class="results__summary"></p>
+        </div>
+
+        <div id="status" class="status" role="status" aria-live="polite"></div>
+
+        <div id="results-grid" class="grid" aria-busy="false"></div>
+
+        <div class="load-more">
+          <button type="button" id="load-more" class="btn btn--ghost" hidden>Carregar mais</button>
+          <p id="end-message" class="load-more__end" hidden>Você chegou ao fim dos resultados.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="sobre" class="about" aria-labelledby="about-title">
+      <div class="container about__inner">
+        <h2 id="about-title" class="section-title">Sobre o COSMOS</h2>
+        <p>
+          O COSMOS consulta em tempo real a NASA Image and Video Library, o acervo público
+          de imagens da agência espacial norte-americana. Cada imagem exibida, com seu título,
+          descrição e data, vem diretamente dessa fonte oficial.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container site-footer__inner">
+      <p class="logo logo--small">COSMOS</p>
+      <p>
+        Imagens e dados: <a href="https://images.nasa.gov/" target="_blank" rel="noopener noreferrer">NASA Image and Video Library</a>.
+        O COSMOS não é afiliado nem endossado pela NASA.
+      </p>
+    </div>
+  </footer>
+
+  <dialog id="detail-modal" class="modal" aria-labelledby="modal-title">
+    <article class="modal__content">
+      <button type="button" class="modal__close" data-close aria-label="Fechar detalhes">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <figure class="modal__figure">
+        <img id="modal-image" class="modal__image" src="assets/images/placeholder.svg" alt="" width="1280" height="720">
+      </figure>
+      <div class="modal__body">
+        <h2 id="modal-title" class="modal__title"></h2>
+        <dl id="modal-meta" class="modal__meta"></dl>
+        <p id="modal-description" class="modal__description"></p>
+        <a id="modal-link" class="btn btn--primary modal__link" href="#" target="_blank" rel="noopener noreferrer" hidden>
+          Abrir imagem original <span class="visually-hidden">(abre em nova aba)</span>
+        </a>
+      </div>
+    </article>
+  </dialog>
+</body>
+</html>

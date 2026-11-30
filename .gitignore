@@ -1,0 +1,13 @@
+# Sistema
+.DS_Store
+Thumbs.db
+# Editores
+.vscode/
+.idea/
+*.swp
+# Dependências / logs
+node_modules/
+*.log
+# Documentos de entrega acadêmica (não fazem parte do site)
+entrega-academica/
+*.pdf
