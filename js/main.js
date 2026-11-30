@@ -1,6 +1,8 @@
 import { searchImages } from './api/nasa.js';
 import { renderCards, clearCards, renderSkeletons } from './ui/render.js';
-import { initModal, openModal } from './ui/modal.js';
+import { initModal, openModal, connectUniverse } from './ui/modal.js';
+import { initModels } from './ui/models.js';
+import { supportsWebGL } from './scene/quality.js';
 import { showLoading, showEmpty, showError, clearStatus, announce, setSummary, describeResults, setLoadMoreState } from './ui/states.js';
 
 const INITIAL_QUERY = 'nebula';
@@ -145,8 +147,24 @@ const handleGridClick = (event) => {
   const button = event.target.closest('.card__action');
   if (!button) return;
   const item = state.items[Number(button.dataset.index)];
-  if (item) openModal(item, button);
+  if (item) openModal(item, button, button.closest('.card').querySelector('.card__image'));
 };
+
+/** O universo 3D é carregado sob demanda, depois do conteúdo principal, e nunca bloqueia a navegação. */
+const startUniverse = async () => {
+  if (!supportsWebGL()) return;
+  try {
+    const { createUniverse } = await import('./scene/universe.js');
+    const universe = createUniverse(document.getElementById('universe'));
+    document.documentElement.classList.add('has-universe');
+    document.documentElement.dataset.quality = universe.quality;
+    connectUniverse(universe);
+  } catch (error) {
+    console.error('Universo 3D indisponível; mantendo o fundo estático.', error);
+  }
+};
+
+const whenIdle = (callback) => ('requestIdleCallback' in window ? requestIdleCallback(callback, { timeout: 1500 }) : setTimeout(callback, 300));
 
 const init = () => {
   initModal(document.getElementById('detail-modal'));
@@ -156,9 +174,12 @@ const init = () => {
   elements.grid.addEventListener('click', handleGridClick);
   elements.loadMore.addEventListener('click', loadMore);
 
+  initModels({ list: document.getElementById('model-list'), modal: document.getElementById('model-modal') });
+
   clearStatus();
   setActiveCategory(INITIAL_QUERY);
   runSearch(INITIAL_QUERY);
+  whenIdle(startUniverse);
 };
 
 init();

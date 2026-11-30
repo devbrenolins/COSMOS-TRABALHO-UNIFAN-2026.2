@@ -13,9 +13,18 @@
   <link rel="preconnect" href="https://images-api.nasa.gov">
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/responsive.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./js/vendor/three/three.module.min.js",
+        "three/addons/": "./js/vendor/three/addons/"
+      }
+    }
+  </script>
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
+  <canvas id="universe" class="universe" aria-hidden="true"></canvas>
   <a class="skip-link" href="#resultados">Pular para os resultados</a>
 
   <header class="site-header">
@@ -25,6 +34,7 @@
         <ul class="nav-list">
           <li><a href="#explorar">Explorar</a></li>
           <li><a href="#resultados">Galeria</a></li>
+          <li><a href="#observatorio">Observatório 3D</a></li>
           <li><a href="#sobre">Sobre</a></li>
         </ul>
       </nav>
@@ -95,6 +105,19 @@
       </div>
     </section>
 
+    <section id="observatorio" class="observatory" aria-labelledby="observatory-title">
+      <div class="container">
+        <p class="section-eyebrow">Modelos 3D reais</p>
+        <h2 id="observatory-title" class="section-title">Observatório 3D</h2>
+        <p class="observatory__lead">
+          Gire, aproxime e examine modelos tridimensionais oficiais de telescópios e exploradores,
+          publicados pela NASA no acervo NASA 3D Resources. Diferente das fotografias da galeria,
+          aqui cada objeto é uma geometria 3D de verdade.
+        </p>
+        <div id="model-list" class="model-grid"></div>
+      </div>
+    </section>
+
     <section id="sobre" class="about" aria-labelledby="about-title">
       <div class="container about__inner">
         <h2 id="about-title" class="section-title">Sobre o COSMOS</h2>
@@ -102,6 +125,11 @@
           O COSMOS consulta em tempo real a NASA Image and Video Library, o acervo público
           de imagens da agência espacial norte-americana. Cada imagem exibida, com seu título,
           descrição e data, vem diretamente dessa fonte oficial.
+        </p>
+        <p>
+          O céu animado ao fundo é uma composição artística gerada pelo próprio site. As fotografias
+          são imagens 2D originais: o efeito de profundidade aplicado a elas é apenas visual. Os únicos
+          objetos realmente tridimensionais são os modelos do Observatório 3D.
         </p>
       </div>
     </section>
@@ -117,22 +145,66 @@
     </div>
   </footer>
 
-  <dialog id="detail-modal" class="modal" aria-labelledby="modal-title">
-    <article class="modal__content">
-      <button type="button" class="modal__close" data-close aria-label="Fechar detalhes">
+  <dialog id="detail-modal" class="viewer" aria-labelledby="modal-title">
+    <div id="viewer-stage" class="viewer__stage">
+      <div id="viewer-dust" class="viewer__dust" aria-hidden="true"></div>
+      <figure id="viewer-photo" class="viewer__photo">
+        <img id="modal-image" class="viewer__image" src="assets/images/placeholder.svg" alt="" width="1280" height="960">
+        <span class="viewer__light" aria-hidden="true"></span>
+      </figure>
+      <div class="viewer__stage-bar">
+        <p class="viewer__badge">Fotografia 2D original</p>
+        <button type="button" id="depth-toggle" class="viewer__toggle" aria-pressed="true">
+          Efeito visual de profundidade
+        </button>
+      </div>
+    </div>
+
+    <article class="viewer__info">
+      <button type="button" class="viewer__close" data-close aria-label="Fechar e voltar à galeria">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
-      <figure class="modal__figure">
-        <img id="modal-image" class="modal__image" src="assets/images/placeholder.svg" alt="" width="1280" height="720">
-      </figure>
-      <div class="modal__body">
-        <h2 id="modal-title" class="modal__title"></h2>
-        <dl id="modal-meta" class="modal__meta"></dl>
-        <p id="modal-description" class="modal__description"></p>
-        <a id="modal-link" class="btn btn--primary modal__link" href="#" target="_blank" rel="noopener noreferrer" hidden>
-          Abrir imagem original <span class="visually-hidden">(abre em nova aba)</span>
-        </a>
+      <p class="viewer__eyebrow reveal" style="--i: 0">Registro da NASA</p>
+      <h2 id="modal-title" class="viewer__title reveal" style="--i: 1"></h2>
+      <dl id="modal-meta" class="viewer__meta reveal" style="--i: 2"></dl>
+      <p id="modal-description" class="viewer__description reveal" style="--i: 3"></p>
+      <a id="modal-link" class="btn btn--primary viewer__link reveal" style="--i: 4" href="#" target="_blank" rel="noopener noreferrer" hidden>
+        Abrir imagem original <span class="visually-hidden">(abre em nova aba)</span>
+      </a>
+    </article>
+  </dialog>
+
+  <dialog id="model-modal" class="viewer viewer--model" aria-labelledby="model-title">
+    <div id="model-stage" class="viewer__stage model-stage" data-state="loading">
+      <div id="model-canvas" class="model-stage__canvas"></div>
+      <div class="model-stage__overlay">
+        <span class="spinner" aria-hidden="true"></span>
+        <p id="model-status" role="status" aria-live="polite"></p>
+        <button type="button" id="model-retry" class="btn btn--ghost" hidden>Tentar novamente</button>
       </div>
+      <div class="viewer__stage-bar model-controls" role="group" aria-label="Controles do modelo 3D">
+        <p class="viewer__badge viewer__badge--3d">Modelo 3D real</p>
+        <button type="button" class="icon-btn" data-model-control="rotate-left" aria-label="Girar para a esquerda">⟲</button>
+        <button type="button" class="icon-btn" data-model-control="rotate-right" aria-label="Girar para a direita">⟳</button>
+        <button type="button" class="icon-btn" data-model-control="zoom-in" aria-label="Aproximar">+</button>
+        <button type="button" class="icon-btn" data-model-control="zoom-out" aria-label="Afastar">−</button>
+        <button type="button" class="icon-btn icon-btn--text" data-model-control="reset">Recentralizar</button>
+        <button type="button" id="model-autorotate" class="icon-btn icon-btn--text" data-model-control="autorotate" aria-pressed="true">Rotação automática</button>
+      </div>
+    </div>
+
+    <article class="viewer__info is-static">
+      <button type="button" class="viewer__close" data-close aria-label="Fechar modelo 3D">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <p id="model-category" class="viewer__eyebrow"></p>
+      <h2 id="model-title" class="viewer__title"></h2>
+      <p id="model-summary" class="viewer__description"></p>
+      <dl id="model-facts" class="viewer__meta"></dl>
+      <p class="viewer__source">
+        Fonte do modelo: <span id="model-source"></span>.
+        <a id="model-source-link" href="#" target="_blank" rel="noopener noreferrer">Ver acervo<span class="visually-hidden"> (abre em nova aba)</span></a>
+      </p>
     </article>
   </dialog>
 </body>

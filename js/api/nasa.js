@@ -2,6 +2,7 @@ import { cleanText, toSafeImageUrl, isNonEmptyString } from '../utils/helpers.js
 
 const API_URL = 'https://images-api.nasa.gov/search';
 export const PAGE_SIZE = 24;
+const MAX_DISPLAY_WIDTH = 2600;
 
 export class ApiError extends Error {
   constructor(type, message) {
@@ -16,13 +17,17 @@ const findLink = (links, predicate) => links.find((link) => predicate(link) && t
 const resolveImages = (links) => {
   const imageLinks = Array.isArray(links) ? links.filter((link) => link && isNonEmptyString(link.href)) : [];
   const preview = findLink(imageLinks, (l) => l.rel === 'preview') ?? findLink(imageLinks, () => true);
-  const medium = findLink(imageLinks, (l) => l.href.includes('~medium')) ?? findLink(imageLinks, (l) => l.href.includes('~large'));
   const original = findLink(imageLinks, (l) => l.rel === 'canonical') ?? findLink(imageLinks, (l) => l.href.includes('~orig'));
+
+  // Para a visualização ampliada, a maior versão com até MAX_DISPLAY_WIDTH px: nitidez sem baixar originais gigantes.
+  const sized = imageLinks.filter((l) => Number(l.width) > 0 && toSafeImageUrl(l.href)).sort((a, b) => b.width - a.width);
+  const display = sized.find((l) => l.width <= MAX_DISPLAY_WIDTH) ?? sized.at(-1)
+    ?? findLink(imageLinks, (l) => l.href.includes('~large')) ?? findLink(imageLinks, (l) => l.href.includes('~medium'));
 
   const thumbnail = preview ? toSafeImageUrl(preview.href) : null;
   return {
     thumbnail,
-    large: medium ? toSafeImageUrl(medium.href) : thumbnail,
+    large: display ? toSafeImageUrl(display.href) : thumbnail,
     original: original ? toSafeImageUrl(original.href) : null,
   };
 };
